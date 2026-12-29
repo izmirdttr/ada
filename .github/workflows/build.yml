@@ -1,0 +1,23 @@
+name: WowIsland derle
+on: [push, workflow_dispatch]
+jobs:
+  derle:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: ben }
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          repository: Belius303/wowisland
+          ref: 2aa9f1ed93913e061d6abd5be9d7d2fc4fe351ce
+          fetch-depth: 0
+          path: kaynak
+      - run: git apply --ignore-whitespace ../ben/degisiklikler.patch
+        working-directory: kaynak
+      - run: cargo build --release --bin wowisland
+        working-directory: kaynak
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WowIsland-AdaTR
+          path: kaynak/target/release/wowisland.exe
