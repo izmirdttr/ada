@@ -1,0 +1,403 @@
+diff --git a/crates/core/src/i18n.rs b/crates/core/src/i18n.rs
+index 2ac9b40..c1e1ac2 100644
+--- a/crates/core/src/i18n.rs
++++ b/crates/core/src/i18n.rs
+@@ -38,17 +38,17 @@ fn pl_table() -> &'static HashMap<&'static str, &'static str> {
+     static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+     T.get_or_init(|| include_str!("pl.txt").lines().filter_map(|l| l.split_once(" = ")).collect())
+ }
++fn tr_table() -> &'static HashMap<&'static str, &'static str> {
++    static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
++    T.get_or_init(|| include_str!("tr.txt").lines().filter_map(|l| l.split_once(" = ")).collect())
++}
+ fn fr_table() -> &'static HashMap<&'static str, &'static str> {
+     static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+     T.get_or_init(|| include_str!("fr.txt").lines().filter_map(|l| l.split_once(" = ")).collect())
+ }
+ 
+ pub fn tr(en: &'static str) -> &'static str {
+-    match lang() {
+-        LangCode::Fr => fr_table().get(en).copied().unwrap_or(en),
+-        LangCode::Pl => pl_table().get(en).copied().unwrap_or(en),
+-        LangCode::En => en,
+-    }
++    tr_table().get(en).copied().unwrap_or(en)
+ }
+ pub fn known(en: &str) -> bool {
+     pl_table().contains_key(en) || fr_table().contains_key(en)
+@@ -86,41 +86,13 @@ const SHORT_FR: [&str; 7] = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "di
+ const DAYS_PL: [&str; 7] = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
+ const SHORT_PL: [&str; 7] = ["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
+ 
+-pub fn weekday(w: usize) -> &'static str {
+-    match lang() {
+-        LangCode::Fr => DAYS_FR[w % 7],
+-        LangCode::Pl => DAYS_PL[w % 7],
+-        LangCode::En => DAYS[w % 7],
+-    }
+-}
+-pub fn weekday_short(w: usize) -> &'static str {
+-    match lang() {
+-        LangCode::Fr => SHORT_FR[w % 7],
+-        LangCode::Pl => SHORT_PL[w % 7],
+-        LangCode::En => &DAYS[w % 7][..3],
+-    }
+-}
+-pub fn month(m: u8) -> &'static str {
+-    let i = (m.max(1) as usize - 1) % 12;
+-    match lang() {
+-        LangCode::Fr => MONTHS_FR[i],
+-        LangCode::Pl => MONTHS_PL_NOM[i],
+-        LangCode::En => MONTHS[i],
+-    }
+-}
+-/// `May`, `Sept` / `mai`, `sept.`: as short as it is on a calendar.
+-pub fn month_short(m: u8) -> String {
+-    if lang() == LangCode::Fr {
+-        // By custom, not by length: June and July would not be told apart otherwise.
+-        const FR: [&str; 12] = ["janv", "févr", "mars", "avr", "mai", "juin", "juil", "août", "sept", "oct", "nov", "déc"];
+-        return FR[(m.clamp(1, 12) - 1) as usize].into();
+-    }
+-    let m = month(m);
+-    if m.chars().count() <= 4 {
+-        return m.into();
+-    }
+-    m.chars().take(3).collect()
+-}
++const DAYS_TR: [&str; 7] = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
++const SHORT_TR: [&str; 7] = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
++const MONTHS_TR: [&str; 12] = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
++pub fn weekday(w: usize) -> &'static str { DAYS_TR[w % 7] }
++pub fn weekday_short(w: usize) -> &'static str { SHORT_TR[w % 7] }
++pub fn month(m: u8) -> &'static str { MONTHS_TR[(m.max(1) as usize - 1) % 12] }
++pub fn month_short(m: u8) -> String { month(m).chars().take(3).collect() }
+ /// Polish & French names of days are written lowercase, except at the start of a line.
+ pub fn capital(s: &str) -> String {
+     let mut c = s.chars();
+@@ -128,12 +100,7 @@ pub fn capital(s: &str) -> String {
+ }
+ /// `Thursday, December 24` / `jeudi 24 décembre` / `czwartek, 24 grudnia`.
+ pub fn long_date(d: crate::date::Date) -> String {
+-    let i = (d.m.max(1) as usize - 1) % 12;
+-    match lang() {
+-        LangCode::Fr => format!("{} {} {}", weekday(d.weekday()), d.d, MONTHS_FR[i]),
+-        LangCode::Pl => format!("{}, {} {}", weekday(d.weekday()), d.d, MONTHS_PL[i]),
+-        LangCode::En => format!("{}, {} {}", weekday(d.weekday()), MONTHS[i], d.d),
+-    }
++    format!("{} {} {}", d.d, month(d.m), weekday(d.weekday()))
+ }
+ 
+ #[cfg(test)]
+diff --git a/crates/core/src/tr.txt b/crates/core/src/tr.txt
+new file mode 100644
+index 0000000..fb2b433
+--- /dev/null
++++ b/crates/core/src/tr.txt
+@@ -0,0 +1,118 @@
++Paused = Duraklatıldı
++Focus = Odak
++Timer = Zamanlayıcı
++Previous = Önceki
++Next = Sonraki
++Dynamic Island = Dinamik Ada
++Fully charged = Tam dolu
++Link copied = Bağlantı kopyalandı
++Download = İndir
++now = şimdi
++Charging = Şarj oluyor
++Low battery = Pil zayıf
++Connected = Bağlandı
++Show in folder = Klasörde göster
++Downloaded = İndirildi
++Login code = Giriş kodu
++Open = Aç
++Copied = Kopyalandı
++Copy = Kopyala
++Home = Ana sayfa
++Music = Müzik
++Alerts = Bildirimler
++Tools = Araçlar
++AI = YZ
++Games = Oyunlar
++Devices = Cihazlar
++Close = Kapat
++Keep it open = Açık tut
++Settings = Ayarlar
++Dismiss = Yoksay
++End = Bitir
++Resume = Sürdür
++Pause = Duraklat
++All day = Tüm gün
++Screenshot = Ekran görüntüsü
++Nothing playing = Çalan bir şey yok
++Start a song anywhere, it shows up here = Bir şarkı açın, burada görünür
++Lyrics = Şarkı sözleri
++Now playing = Şimdi çalıyor
++My music = Müziğim
++Mixer = Ses karıştırıcı
++Folder = Klasör
++Filter… = Ara…
++Nothing here yet = Henüz bir şey yok
++Put songs in the folder, or download some = Klasöre şarkı koyun veya indirin
++Delete = Sil
++No lyrics found = Söz bulunamadı
++They appear by themselves when the song has some = Şarkının sözü varsa kendiliğinden görünür
++Lyrics in the closed island = Kapalı adada şarkı sözü
++Live = Canlı
++Shuffle = Karıştır
++Repeat = Tekrarla
++Play = Çal
++Volume = Ses düzeyi
++Mute = Sessize al
++Audio output = Ses çıkışı
++Apps = Uygulamalar
++System sounds = Sistem sesleri
++Open settings = Ayarları aç
++No notifications = Bildirim yok
++Clear everything = Tümünü temizle
++Notifications = Bildirimler
++Clear = Temizle
++Waiting = Bekliyor
++Converting… = Dönüştürülüyor…
++Done = Tamam
++The download failed = İndirme başarısız
++Stopped = Durduruldu
++Cancel = İptal
++Add to my music = Müziğime ekle
++Try again = Tekrar dene
++Install tools = Araçları kur
++Paste = Yapıştır
++YouTube, TikTok, X, Instagram link… = YouTube, TikTok, X, Instagram bağlantısı…
++Looking at the link… = Bağlantı inceleniyor…
++Downloads = İndirilenler
++Video = Video
++This one = Yalnız bu
++Whole playlist = Tüm liste
++Text = Metin
++Trim = Kırp
++World clocks = Dünya saatleri
++Screen time = Ekran süresi
++Wallpaper = Duvar kağıdı
++Basics = Temel
++Language = Dil
++Automatic = Otomatik
++Size = Boyut
++Small = Küçük
++Normal = Normal
++Large = Büyük
++Larger = Daha büyük
++Clock = Saat
++Start with Windows = Windows ile başlat
++Step aside for games = Oyunlarda geri çekil
++Theme = Tema
++Colours = Renkler
++Dark = Koyu
++Light = Açık
++Like Windows = Windows gibi
++Typeface = Yazı tipi
++Motion = Hareket
++Enabled = Açık
++Expand on hover = Üzerine gelince genişlet
++Lock hover in games = Oyunlarda üzerine gelmeyi kilitle
++Hide in fullscreen = Tam ekranda gizle
++Lyrics in compact pill = Küçük adada şarkı sözü
++Auto-copy OTP codes = Doğrulama kodlarını otomatik kopyala
++Clear OTP clipboard after 90 s = Kodu panodan 90 sn sonra sil
++Show all Gmail messages = Tüm Gmail iletilerini göster
++Notification chime = Bildirim sesi
++Island-only Windows notifications = Windows bildirimleri yalnız adada
++General = Genel
++Appearance = Görünüm
++Accounts = Hesaplar
++Privacy = Gizlilik
++Quit = Çıkış
++Status = Durum
+diff --git a/crates/shell/src/app.rs b/crates/shell/src/app.rs
+index 764f414..59ef8d3 100644
+--- a/crates/shell/src/app.rs
++++ b/crates/shell/src/app.rs
+@@ -1602,7 +1602,8 @@ impl App {
+     /// Hide the taskbar, take the keys: whatever the settings say.
+     pub fn take_over(&mut self) {
+         let g = &self.st.cfg.general;
+-        let on = !self.run.trial;
++        // Island-only build: no bar, so no keys taken and the Windows taskbar stays.
++        let on = false;
+         keys::WIN.store(on && g.win_key, Relaxed);
+         keys::ALT_TAB.store(on && g.alt_tab, Relaxed);
+         keys::VOLUME.store(on && g.media_keys, Relaxed);
+@@ -1631,7 +1632,7 @@ impl App {
+     fn reserve(&mut self) {
+         let c = &self.st.cfg;
+         wins::FOLLOW.store(c.bar.hide == Hide::Covered, Relaxed);
+-        let on = c.bar.reserve_space && c.bar.hide == Hide::Never && c.general.replace_taskbar && !self.run.trial;
++        let on = c.bar.reserve_space && c.bar.hide == Hide::Never && false;
+         for s in &mut self.screens {
+             s.reserve(&self.st, on);
+         }
+diff --git a/crates/shell/src/input.rs b/crates/shell/src/input.rs
+index 8c98844..77c61aa 100644
+--- a/crates/shell/src/input.rs
++++ b/crates/shell/src/input.rs
+@@ -40,6 +40,8 @@ pub enum Grab {
+     /// An app being moved along the bar.
+     App(String, isize),
+     Island(Island),
++    /// The island being dragged: where the pointer was last.
++    Move(f32, f32),
+     /// A window hanging on the pointer by its picture.
+     Window,
+ }
+@@ -121,6 +123,19 @@ impl App {
+                     self.take_out(id, scale);
+                 }
+             }
++            Grab::Press { slot: Slot::TopIsland, x: px, y: py, button: Button::Left, .. } if (x - px).hypot(y - py) > 6.0 => {
++                let at = Grab::Move(*px, *py);
++                self.cancel(Tick::TopExpand);
++                self.grab = at;
++            }
++            Grab::Move(px, py) => {
++                let (px, py) = (*px, *py);
++                use crate::overlay::drag;
++                drag::X.fetch_add((x - px).round() as i32, std::sync::atomic::Ordering::Relaxed);
++                drag::Y.fetch_add((y - py).round() as i32, std::sync::atomic::Ordering::Relaxed);
++                self.grab = Grab::Move(px + (x - px).round(), py + (y - py).round());
++                self.dirty |= topic::VIEW;
++            }
+             Grab::Press { slot, place, x: px, y: py, drag, button, .. } => {
+                 let far = (x - px).hypot(y - py);
+                 if *button != Button::Left {
+@@ -378,6 +393,11 @@ impl App {
+             return;
+         };
+         let Some((spot, r)) = place.and_then(|p| self.screens[n].spot(slot, p)).map(|(s, r)| (s.clone(), r)) else {
++            if slot == Slot::TopIsland && button == Button::Left {
++                win::capture(Some(h));
++                self.grab = Grab::Move(x, y);
++                return;
++            }
+             // On an empty part of the bar the right button still means the bar's menu.
+             if self.is_island(n, slot) && button == Button::Right {
+                 self.open_menu(What::Menu(Menu::Bar), self.screens[n].m.id, x, y);
+@@ -501,6 +521,7 @@ impl App {
+                 self.dirty |= topic::VIEW;
+             }
+             Grab::Window => self.drop_window(),
++            Grab::Move(..) => crate::overlay::drag::save(),
+             _ => {}
+         }
+         // What was pressed may have taken the bar off this screen.
+@@ -533,6 +554,7 @@ impl App {
+                 self.dirty |= topic::VIEW;
+             }
+             Grab::Text(..) => {}
++            Grab::Move(..) => crate::overlay::drag::save(),
+         }
+     }
+ 
+diff --git a/crates/shell/src/main.rs b/crates/shell/src/main.rs
+index 3e5825e..1e91da4 100644
+--- a/crates/shell/src/main.rs
++++ b/crates/shell/src/main.rs
+@@ -44,6 +44,7 @@ const HELP: &str = "smooth [option]
+ const PATIENCE: Duration = Duration::from_secs(2);
+ 
+ fn main() {
++    overlay::drag::load();
+     let args: Vec<String> = std::env::args().skip(1).collect();
+     let arg = |i: usize| args.get(i).map_or("", |s| s.as_str());
+     let first = arg(0);
+diff --git a/crates/shell/src/overlay.rs b/crates/shell/src/overlay.rs
+index 023dcbd..dac1fa1 100644
+--- a/crates/shell/src/overlay.rs
++++ b/crates/shell/src/overlay.rs
+@@ -18,6 +18,7 @@ use smooth_platform::taskbar::Strip;
+ use smooth_platform::util::Monitor;
+ use smooth_platform::wins::Landing;
+ use std::rc::Rc;
++use std::sync::atomic::Ordering::Relaxed;
+ use std::time::{Duration, Instant};
+ use windows::core::*;
+ use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
+@@ -317,7 +318,7 @@ impl Overlay {
+         let sh = self.gfx.shared.clone();
+         let mine = |p: &Option<Panel>| p.clone().filter(|p| p.monitor == self.m.id);
+         let (panel, menu, tip) = (mine(&shown.panel), mine(&shown.menu), mine(&shown.picker).or_else(|| mine(&shown.tip)));
+-        let grown = panel.as_ref().and_then(|p| Some((grows_from(st, &p.what)?, views::size(st, &sh, self.ctx, &p.what))));
++        let grown: Option<(Island, (f32, f32))> = None;
+         let mut places = layout::islands(st, &sh, &mut self.ctx, grown);
+         // Adding a pin changes the width of the whole bar. Keep the switches under the pointer.
+         if matches!(panel.as_ref().map(|p| &p.what), Some(What::Quick(Quick::Tray))) {
+@@ -335,7 +336,9 @@ impl Overlay {
+                 p.1.x = ((self.ctx.w - p.1.w) / 2.0).round();
+             }
+         }
+-        let slab = layout::slab(st, self.ctx, &places, self.alone);
++        // Island-only build: the bar is never made.
++        places.clear();
++        let slab: Option<Rect> = None;
+         if let Some((i, x)) = shown.held {
+             if let Some(p) = places.iter_mut().find(|p| p.0 == i) {
+                 p.1.x = x - p.1.w / 2.0;
+@@ -475,7 +478,9 @@ impl Overlay {
+         let mut beside = None;
+         if want_top {
+             let s = views::island::size(st, &sh, cx.ctx);
+-            let r = rect((cx.ctx.w - s.0) / 2.0, 8.0, s.0, s.1);
++            let x = ((cx.ctx.w - s.0) / 2.0 + drag::X.load(Relaxed) as f32).clamp(0.0, (cx.ctx.w - s.0).max(0.0));
++            let y = (8.0 + drag::Y.load(Relaxed) as f32).clamp(0.0, (cx.ctx.h - s.1).max(0.0));
++            let r = rect(x, y, s.0, s.1);
+             beside = st.second_compact().map(|_| rect(r.right() + 7.0, r.y, views::island::PILL, views::island::PILL));
+             match self.top_island.as_mut() {
+                 Some(surf) => surf.update(&cx, &What::TopIsland, r, dirty, motion.panel())?,
+@@ -610,7 +615,7 @@ impl Overlay {
+     fn mask(&mut self, st: &State) {
+         let k = self.scale;
+         let mut v: Vec<_> = vec![];
+-        if self.side != Side::Here && !self.kept_off {
++        if false {
+             // A thread at the edge brings the bar back.
+             let strip = (2.0 * k).round().max(2.0) as i32;
+             let y = if st.cfg.bar.edge == Edge::Bottom { self.m.h - strip } else { 0 };
+@@ -629,7 +634,7 @@ impl Overlay {
+             // Game hover lock: exclude Top Island from input region so clicks pass straight to the game.
+             if !st.wow.game_locked && !(self.kept_off && st.cfg.top_island.hide_in_fullscreen) {
+                 let r = px(ti.rect, k);
+-                let top_pad = if st.wow.top_expanded { r.y as i32 } else { 0 };
++                let top_pad = if st.wow.top_expanded || drag::Y.load(Relaxed) > 0 { r.y as i32 } else { 0 };
+                 v.push((r.x as i32, top_pad, r.right() as i32, r.bottom() as i32, (views::radius(st, &What::TopIsland, ti.rect.h) * k) as i32));
+                 if let Some(b) = &self.top_bubble {
+                     let r = px(b.rect, k);
+@@ -711,7 +716,7 @@ impl Overlay {
+         slots.into_iter().find_map(|s| {
+             let f = self.surface(s)?;
+             let below = || matches!(f.what, What::Island(_)).then(|| self.to_the_edge(st, f.rect)).filter(|e| e.contains(x, y)).map(|_| (x - f.rect.x, f.rect.h / 2.0));
+-            let above_top = || matches!(f.what, What::TopIsland | What::TopBubble) && x >= f.rect.x && x <= f.rect.right() && y >= 0.0 && y < f.rect.y;
++            let above_top = || matches!(f.what, What::TopIsland | What::TopBubble) && x >= f.rect.x && x <= f.rect.right() && y >= 0.0 && y < f.rect.y && drag::Y.load(Relaxed) <= 0;
+             let (lx, ly) = f.local(x, y).or_else(below).or_else(|| above_top().then_some((x - f.rect.x, 0.0)))?;
+             Some((s, f.page.hit(lx, ly)))
+         })
+@@ -1025,3 +1030,22 @@ mod tests {
+         assert!(Side::Pill.shows(Island::Pill) && !Side::Pill.shows(Island::Apps));
+     }
+ }
++
++/// Where the island was dragged to, kept between runs.
++pub mod drag {
++    use std::sync::atomic::{AtomicI32, Ordering::Relaxed};
++    pub static X: AtomicI32 = AtomicI32::new(0);
++    pub static Y: AtomicI32 = AtomicI32::new(0);
++    fn file() -> std::path::PathBuf {
++        std::path::PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default()).join(".dynamicisland").join("island_pos.txt")
++    }
++    pub fn load() {
++        let text = std::fs::read_to_string(file()).unwrap_or_default();
++        let mut n = text.split_whitespace().filter_map(|v| v.parse::<i32>().ok());
++        X.store(n.next().unwrap_or(0), Relaxed);
++        Y.store(n.next().unwrap_or(0), Relaxed);
++    }
++    pub fn save() {
++        let _ = std::fs::write(file(), format!("{} {}", X.load(Relaxed), Y.load(Relaxed)));
++    }
++}
